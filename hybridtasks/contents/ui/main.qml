@@ -99,7 +99,7 @@ PlasmoidItem {
                 for (var r = i; r <= e; r++) {
                     var idx = tasksModel.makeModelIndex(r);
                     if (tasksModel.data(idx, R.IsWindow) && !tasksModel.data(idx, R.IsGroupParent)
-                        && !tasksModel.data(idx, R.IsGroupable) && tasksModel.data(idx, R.IsMinimized)) {
+                        && !root.groupsApp(idx) && tasksModel.data(idx, R.IsMinimized)) {
                         mins.push(r);
                         hidden[r] = true;
                     }
@@ -169,7 +169,8 @@ PlasmoidItem {
     TaskManager.TasksModel {
         id: tasksModel
 
-        groupMode: TaskManager.TasksModel.GroupApplications
+        groupMode: Plasmoid.configuration.groupingEnabled ? TaskManager.TasksModel.GroupApplications
+                                                         : TaskManager.TasksModel.GroupDisabled
         groupInline: false
         groupingWindowTasksThreshold: -1
         sortMode: TaskManager.TasksModel.SortManual
@@ -197,6 +198,7 @@ PlasmoidItem {
     Connections {
         target: Plasmoid.configuration
         function onShowLabelsChanged() { root.computeLabels(); }
+        function onGroupingEnabledChanged() { labelTimer.restart(); layoutTimer.restart(); adjacencyTimer.restart(); }
         function onLaunchersChanged() {
             if (String(tasksModel.launcherList) !== String(Plasmoid.configuration.launchers))
                 tasksModel.launcherList = Plasmoid.configuration.launchers;
@@ -233,7 +235,7 @@ PlasmoidItem {
         for (var row = 0; row < tasksModel.count; row++) {
             var idx = tasksModel.makeModelIndex(row);
             if (!tasksModel.data(idx, R.IsWindow) || tasksModel.data(idx, R.IsGroupParent)) continue;
-            if (tasksModel.data(idx, R.IsGroupable)) continue;
+            if (root.groupsApp(idx)) continue;
             var appId = tasksModel.data(idx, R.AppId) || "";
             var ids = tasksModel.data(idx, R.WinIdList) || [];
             if (!ids.length) continue;
@@ -376,6 +378,26 @@ PlasmoidItem {
             var all = Object.assign({}, root.appActions, found);
             for (var u in found) delete root.appActionsPending[u];
             root.appActions = all;
+        }
+    }
+
+    // True when this row's app is grouped (so its windows get no labels and
+    // don't collapse into a minimized stub). With grouping off, nothing is.
+    function groupsApp(idx) {
+        return Plasmoid.configuration.groupingEnabled
+            && !!tasksModel.data(idx, TaskManager.AbstractTasksModel.IsGroupable);
+    }
+
+    // Middle-click on a bar button, per the "Middle-clicking a button" setting.
+    function middleClicked(idx) {
+        var mode = Plasmoid.configuration.middleClick;
+        var R = TaskManager.AbstractTasksModel;
+        if (mode === 1) {
+            // A group parent closes every window in the group; a launcher has nothing to close.
+            if (tasksModel.data(idx, R.IsWindow) || tasksModel.data(idx, R.IsGroupParent))
+                tasksModel.requestClose(idx);
+        } else if (mode === 0) {
+            newInstance(idx);
         }
     }
 
@@ -901,7 +923,7 @@ PlasmoidItem {
             });
         }
         if (newWindowShown || extra.actions.length || extra.places.length) add({ separator: true });
-        if (!isLauncher) {
+        if (!isLauncher && Plasmoid.configuration.groupingEnabled) {
             add({ text: "Allow this program to be grouped", checkable: true, checked: !!d(R.IsGroupable) },
                 () => tasksModel.requestToggleGrouping(idx));
         }
@@ -1091,7 +1113,7 @@ PlasmoidItem {
                 onHoverEnded: root.hoverEnded()
                 onContextMenuRequested: (row, item) => root.openContextMenu(row, item)
                 onHighlightRequested: (ids, owner) => root.hoverHighlight(ids, owner)
-                onNewInstanceRequested: row => root.newInstance(root.tasks.makeModelIndex(row))
+                onNewInstanceRequested: row => root.middleClicked(root.tasks.makeModelIndex(row))
                 onDragMoved: (item, x, y, pressX) => root.dragMoved(item, x, y, pressX)
                 onDragFinished: root.dragFinished()
             }

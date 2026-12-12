@@ -27,8 +27,21 @@ KCM.SimpleKCM {
     property alias cfg_hoverList: hoverList.checked
     property alias cfg_showAudioIndicator: showAudioIndicator.checked
     property alias cfg_groupIndicator: groupIndicatorCombo.currentIndex
+    property alias cfg_groupingEnabled: groupingEnabled.checked
+    property alias cfg_middleClick: middleClickCombo.currentIndex
 
     Kirigami.FormLayout {
+        QQC2.CheckBox {
+            id: groupingEnabled
+            Kirigami.FormData.label: "Grouping:"
+            text: "Group windows by app (untick for one button per window)"
+        }
+        QQC2.ComboBox {
+            id: middleClickCombo
+            Kirigami.FormData.label: "Middle-clicking a button:"
+            // Index == config value.
+            model: ["Opens a new window", "Closes the window (a grouped app: all its windows)", "Does nothing"]
+        }
         QQC2.CheckBox {
             id: showLabels
             Kirigami.FormData.label: "Ungrouped apps:"
