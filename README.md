@@ -1,5 +1,11 @@
 # Hybrid Task Manager
 
+> **About this fork:** it adds two settings to [colbyj/HybridTaskManager](https://github.com/colbyj/HybridTaskManager), under **Configure Hybrid Task Manager…**:
+> - **Middle-clicking a button:** open a new window (the default), close the window (for a grouped app, all of its windows), or do nothing.
+> - **Grouping:** untick **Group windows by app** to give every window its own labelled button.
+>
+> Install from source with `kpackagetool6 -t Plasma/Applet -i hybridtasks` (or `-u` to update), then restart Plasma with `systemctl --user restart plasma-plasmashell`.
+
 A task manager widget for KDE Plasma 6, for people who keep a lot of windows open.
 
 Plasma's icons-only task manager groups each app's windows under one icon,
