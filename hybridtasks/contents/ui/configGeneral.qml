@@ -6,6 +6,7 @@
 
 import QtQuick
 import QtQuick.Controls as QQC2
+import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.kcmutils as KCM
 import org.kde.kquickcontrols as KQuickControls
@@ -24,6 +25,8 @@ KCM.SimpleKCM {
     property alias cfg_outlineUseAccent: outlineAccent.checked
     property alias cfg_outlineColor: outlineColor.color
     property alias cfg_outlineDuration: outlineDuration.value
+    property string cfg_plasmaAccent
+    property string cfg_plasmaAccentDefault
     property alias cfg_groupedClick: groupedClickCombo.currentIndex
     property alias cfg_highlightOnHover: highlightOnHover.checked
     property alias cfg_hoverList: hoverList.checked
@@ -141,7 +144,7 @@ KCM.SimpleKCM {
         Item {
             enabled: flashCombo.currentIndex > 0
             opacity: enabled ? 1 : 0.4
-            Kirigami.FormData.label: "Preview:"
+            Kirigami.FormData.label: "Outline preview:"
             implicitWidth: Kirigami.Units.gridUnit * 10
             implicitHeight: Kirigami.Units.gridUnit * 6
             Rectangle {
@@ -161,8 +164,18 @@ KCM.SimpleKCM {
                 color: "transparent"
                 radius: Kirigami.Units.cornerRadius * 2
                 border.width: outlineWidth.value
-                border.color: outlineAccent.checked ? Kirigami.Theme.highlightColor : outlineColor.color
+                // The real outline uses the Plasma accent, which can differ from
+                // this window's (application) colour scheme.
+                border.color: outlineAccent.checked ? (cfg_plasmaAccent || Kirigami.Theme.highlightColor) : outlineColor.color
             }
+        }
+        QQC2.Label {
+            enabled: flashCombo.currentIndex > 0
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 18
+            wrapMode: Text.Wrap
+            font: Kirigami.Theme.smallFont
+            opacity: 0.7
+            text: "How the outline drawn around a window you switch to will look."
         }
         QQC2.CheckBox {
             id: currentDesktop

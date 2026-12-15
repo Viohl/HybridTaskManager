@@ -44,14 +44,18 @@ PlasmoidItem {
     Layout.minimumHeight: vertical ? rowHeight * 3 : 0
 
     // ---- sizing -----------------------------------------------------------
-    // rows setting: 0 = automatic (as many rows as fit with comfortably sized
-    // icons), otherwise a fixed count (reduced if the panel is too thin).
+    // rows setting: 0 = automatic, otherwise a fixed count (reduced if the
+    // panel is too thin). Automatic uses one full-height row and only adds
+    // rows (up to as many as fit with comfortably sized icons) when the
+    // buttons wouldn't fit at their natural widths; see chooseAutoRows().
     readonly property int minRowHeight: Kirigami.Units.iconSizes.small + Kirigami.Units.smallSpacing * 2
     readonly property int autoRowHeight: Kirigami.Units.iconSizes.smallMedium + Kirigami.Units.smallSpacing * 2
+    readonly property int maxAutoRows: Math.max(1, Math.floor(height / autoRowHeight))
+    property int autoRows: 1
     readonly property int rows: vertical ? 1
         : Plasmoid.configuration.rows > 0
           ? Math.max(1, Math.min(Plasmoid.configuration.rows, Math.floor(height / minRowHeight)))
-          : Math.max(1, Math.floor(height / autoRowHeight))
+          : Math.max(1, Math.min(autoRows, maxAutoRows))
     readonly property int rowHeight: vertical ? Kirigami.Units.iconSizes.medium : Math.floor(height / rows)
     readonly property int iconSize: Math.min(Kirigami.Units.iconSizes.medium,
                                              rowHeight - Kirigami.Units.smallSpacing * 2)
@@ -131,6 +135,13 @@ PlasmoidItem {
         var mode = Plasmoid.configuration.collapseMinimized;   // 0 off, 1 when full, 2 always
         var basePlan = mode === 2 ? collapsePlan() : none;
 
+        // Automatic rows: the fewest rows (each as tall as the panel allows)
+        // in which every button fits at its natural width.
+        if (!vertical && Plasmoid.configuration.rows === 0) {
+            var want = chooseAutoRows(items, basePlan, vertical ? flow.height : flow.width);
+            if (want !== autoRows) { autoRows = want; layoutTimer.restart(); return; }
+        }
+
         // What we ask the panel for: natural widths spread over our rows.
         var natural = widths(basePlan, 100000);
         var widest = Math.max(0, ...natural);
@@ -160,6 +171,41 @@ PlasmoidItem {
         stubs = plan.stubs;
         overflowRows = overflow;
     }
+
+    // Estimate each button's width at k rows (icons scale with the row
+    // height; labels don't) and pick the smallest k that fits. Dropping back
+    // to fewer rows needs some slack, so the bar doesn't flip between counts.
+    function chooseAutoRows(items, plan, avail) {
+        var max = maxAutoRows;
+        if (max <= 1 || avail <= 0) return 1;
+        var sp = Kirigami.Units.smallSpacing;
+        var curIcon = iconSize;
+        for (var k = 1; k <= max; k++) {
+            var rh = Math.floor(height / k);
+            var icon = Math.min(Kirigami.Units.iconSizes.medium, rh - sp * 2);
+            var iconOnly = rh + sp;
+            var ws = items.map((it, i) => {
+                var w = plan.hidden[i] ? 0
+                      : it.showLabel ? Math.max(minLabelWidth, Math.min(maxLabelWidth, it.naturalWidth - curIcon + icon))
+                      : iconOnly;
+                return w + (plan.stubs[i] ? iconOnly : 0);
+            });
+            var sum = ws.reduce((a, b) => a + b, 0);
+            var widest = Math.max(0, ...ws);
+            var capacity = k * avail - (k > 1 ? (k - 1) * widest : 0);
+            if (k < autoRows) capacity *= 0.9;
+            if (sum <= capacity) return k;
+        }
+        return max;
+    }
+
+    // Keep a copy of the Plasma accent colour in the config, so the settings
+    // page (which uses the application colour scheme) can preview it.
+    function syncAccent() {
+        var c = String(Kirigami.Theme.highlightColor);
+        if (Plasmoid.configuration.plasmaAccent !== c) Plasmoid.configuration.plasmaAccent = c;
+    }
+    Kirigami.Theme.onHighlightColorChanged: syncAccent()
 
     // ---- the window list ---------------------------------------------------
     TaskManager.VirtualDesktopInfo { id: virtualDesktopInfo }
@@ -219,6 +265,7 @@ PlasmoidItem {
         tasksModel.groupingAppIdBlacklist = Plasmoid.configuration.groupingAppIdBlacklist;
         tasksModel.groupingLauncherUrlBlacklist = Plasmoid.configuration.groupingLauncherUrlBlacklist;
         loaded = true;
+        syncAccent();
         computeLabels();
     }
 

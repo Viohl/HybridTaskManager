@@ -5,6 +5,7 @@
 > - **Grouping:** untick **Group windows by app** to give every window its own labelled button.
 > - **Show:** only windows on the screen the panel is on (for a panel on each monitor), and a switch for showing only the current activity's windows (on by default, as before).
 > - **Show in Activities** in the right-click menu, when more than one activity is running.
+> - **Rows: Automatic** now keeps one full-height row and only adds rows when the buttons no longer fit.
 >
 > Install from source with `kpackagetool6 -t Plasma/Applet -i hybridtasks` (or `-u` to update), then restart Plasma with `systemctl --user restart plasma-plasmashell`.
 
