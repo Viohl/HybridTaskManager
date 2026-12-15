@@ -15,6 +15,8 @@ KCM.SimpleKCM {
     property alias cfg_minButtonWidth: minWidth.value
     property alias cfg_maxButtonWidth: maxWidth.value
     property alias cfg_showOnlyCurrentDesktop: currentDesktop.checked
+    property alias cfg_showOnlyCurrentScreen: currentScreen.checked
+    property alias cfg_showOnlyCurrentActivity: currentActivity.checked
     property alias cfg_showLabels: showLabels.checked
     property alias cfg_focusFlash: flashCombo.currentIndex
     property alias cfg_collapseMinimized: collapseCombo.currentIndex
@@ -166,6 +168,14 @@ KCM.SimpleKCM {
             id: currentDesktop
             Kirigami.FormData.label: "Show:"
             text: "Only windows on the current desktop"
+        }
+        QQC2.CheckBox {
+            id: currentScreen
+            text: "Only windows on the screen this panel is on"
+        }
+        QQC2.CheckBox {
+            id: currentActivity
+            text: "Only windows in the current activity"
         }
     }
 }

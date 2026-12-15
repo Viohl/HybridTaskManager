@@ -179,8 +179,8 @@ PlasmoidItem {
         hideActivatedLaunchers: true
 
         filterByVirtualDesktop: Plasmoid.configuration.showOnlyCurrentDesktop
-        filterByActivity: true
-        filterByScreen: false
+        filterByActivity: Plasmoid.configuration.showOnlyCurrentActivity
+        filterByScreen: Plasmoid.configuration.showOnlyCurrentScreen
         virtualDesktop: virtualDesktopInfo.currentDesktop
         activity: activityInfo.currentActivity
         screenGeometry: Plasmoid.containment.screenGeometry
@@ -952,6 +952,34 @@ PlasmoidItem {
                 addTo(deskMenu, { separator: true });
                 addTo(deskMenu, { text: "New Desktop", icon: "list-add" },
                       () => tasksModel.requestNewVirtualDesktop(idx));
+            }
+
+            // Move to Activity (only when more than one activity is running)
+            if (activityInfo.numberOfRunningActivities > 1) {
+                var actMenu = addSubMenu({ text: "Show in Activities", icon: "activities" });
+                var onActs = d(R.Activities) || [];
+                var onAllActs = onActs.length === 0;
+                addTo(actMenu, { text: "All Activities", checkable: true, checked: onAllActs },
+                      () => tasksModel.requestActivities(idx, []));
+                addTo(actMenu, { separator: true });
+                var running = activityInfo.runningActivities();
+                for (var a = 0; a < running.length; a++) {
+                    const actId = running[a];
+                    const inIt = !onAllActs && onActs.indexOf(actId) !== -1;
+                    // Tick or untick this activity, keeping the window in the others.
+                    addTo(actMenu, { text: activityInfo.activityName(actId), checkable: true, checked: inIt },
+                          () => {
+                              var now = onAllActs ? [] : onActs.slice();
+                              if (inIt) now = now.filter(x => x !== actId);
+                              else now.push(actId);
+                              // Unticking the last one would mean "all"; keep it in the current one instead.
+                              if (!now.length && inIt) now = [activityInfo.currentActivity];
+                              tasksModel.requestActivities(idx, now);
+                          });
+                }
+                addTo(actMenu, { separator: true });
+                addTo(actMenu, { text: "Only This Activity" },
+                      () => tasksModel.requestActivities(idx, [activityInfo.currentActivity]));
             }
 
             // Move to Monitor
