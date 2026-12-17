@@ -170,6 +170,73 @@ PlasmoidItem {
         ownHidden = plan.hidden;
         stubs = plan.stubs;
         overflowRows = overflow;
+        fillRows(items, plan, ws, overflow, avail);
+    }
+
+    // With more than one row, the Flow wraps a button to the next row as soon
+    // as it doesn't fit, which can leave a wide gap at the end of a row.
+    // Instead, split the buttons into rows of similar length and widen the
+    // labelled buttons in each row (to the maximum width first, then evenly
+    // past it) until the row reaches the right edge. Whatever can't be absorbed goes after the row's
+    // last button, so the rows still break where planned.
+    property var extraWidths: ({})
+    property var trailingGaps: ({})
+    function fillRows(items, plan, ws, overflow, avail) {
+        var extra = {}, trail = {};
+        if (!vertical && rows > 1 && !overflow.length && avail > 0) {
+            var vis = [];
+            for (var i = 0; i < ws.length; i++) if (ws[i] > 0) vis.push(i);
+            // Greedy packing with a line limit; returns the lines.
+            function pack(limit) {
+                var lines = [[]], len = 0;
+                vis.forEach(i => {
+                    if (lines[lines.length - 1].length && len + ws[i] > limit) { lines.push([]); len = 0; }
+                    lines[lines.length - 1].push(i);
+                    len += ws[i];
+                });
+                return lines;
+            }
+            // Smallest line limit that still fits in our rows: balanced rows.
+            var lo = Math.max(0, ...vis.map(i => ws[i])), hi = avail;
+            if (lo <= hi && pack(hi).length <= rows) {
+                while (lo < hi) {
+                    var mid = Math.floor((lo + hi) / 2);
+                    if (pack(mid).length <= rows) hi = mid; else lo = mid + 1;
+                }
+                var lines = pack(lo);
+                var target = avail - 1;   // a pixel of slack against rounding
+                lines.forEach((line, li) => {
+                    var free = target - line.reduce((a, i) => a + ws[i], 0);
+                    // Widen labelled buttons evenly, each up to the maximum width.
+                    var grow = line.filter(i => !plan.hidden[i] && items[i].showLabel);
+                    var room = {};
+                    grow.forEach(i => room[i] = Math.max(0, maxLabelWidth - (ws[i] - (plan.stubs[i] ? items[i].stubWidth : 0))));
+                    var all = grow.slice();
+                    grow = grow.filter(i => room[i] > 0);
+                    function spread(set, limited) {
+                        while (free > 0 && set.length) {
+                            var share = Math.max(1, Math.floor(free / set.length));
+                            set.forEach(i => {
+                                var add = Math.min(share, free, limited ? room[i] : free);
+                                if (add <= 0) return;
+                                extra[i] = (extra[i] || 0) + add;
+                                if (limited) room[i] -= add;
+                                free -= add;
+                            });
+                            if (limited) set = set.filter(i => room[i] > 0);
+                        }
+                    }
+                    // First up to the maximum width, then past it if the row
+                    // still falls short (a wider button just shows more title).
+                    spread(grow, true);
+                    spread(all, false);
+                    // Keep the next row's first button from moving up.
+                    if (free > 0 && li < lines.length - 1) trail[line[line.length - 1]] = free;
+                });
+            }
+        }
+        extraWidths = extra;
+        trailingGaps = trail;
     }
 
     // Estimate each button's width at k rows (icons scale with the row
@@ -1173,6 +1240,8 @@ PlasmoidItem {
                 ownHidden: !!root.ownHidden[index]
                 stubRows: root.stubs[index] || []
                 overflowHidden: root.overflowRows.indexOf(index) !== -1
+                extraWidth: root.extraWidths[index] || 0
+                trailingGap: root.trailingGaps[index] || 0
                 onActivateRequested: row => root.activateIndex(root.tasks.makeModelIndex(row), true)
                 onStubRequested: (rows, item) => root.openStub(rows, item)
                 onStubMenuRequested: (rows, item) => root.openStubMenu(rows, item)
