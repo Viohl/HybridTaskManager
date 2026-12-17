@@ -137,15 +137,21 @@ PlasmoidItem {
 
         // Automatic rows: the fewest rows (each as tall as the panel allows)
         // in which every button fits at its natural width.
-        if (!vertical && Plasmoid.configuration.rows === 0) {
+        // Ask the panel for the one-row length, not the length at the current
+        // row count: otherwise a narrow grant keeps the bar stacked, and the
+        // stack keeps the grant narrow.
+        var autoMode = !vertical && Plasmoid.configuration.rows === 0;
+        if (autoMode) {
             var want = chooseAutoRows(items, basePlan, vertical ? flow.height : flow.width);
+            preferredLength = Math.max(rowHeight, oneRowLength);
             if (want !== autoRows) { autoRows = want; layoutTimer.restart(); return; }
         }
 
         // What we ask the panel for: natural widths spread over our rows.
         var natural = widths(basePlan, 100000);
         var widest = Math.max(0, ...natural);
-        preferredLength = Math.max(rowHeight, Math.ceil(total(natural) / rows) + (rows > 1 ? widest : 0));
+        if (!autoMode)
+            preferredLength = Math.max(rowHeight, Math.ceil(total(natural) / rows) + (rows > 1 ? widest : 0));
 
         // What we actually have. Rows can't be packed perfectly, so allow for
         // one wasted button-width per extra row.
@@ -242,12 +248,12 @@ PlasmoidItem {
     // Estimate each button's width at k rows (icons scale with the row
     // height; labels don't) and pick the smallest k that fits. Dropping back
     // to fewer rows needs some slack, so the bar doesn't flip between counts.
+    property int oneRowLength: 0   // estimated length of every button in one full-height row
     function chooseAutoRows(items, plan, avail) {
         var max = maxAutoRows;
-        if (max <= 1 || avail <= 0) return 1;
         var sp = Kirigami.Units.smallSpacing;
         var curIcon = iconSize;
-        for (var k = 1; k <= max; k++) {
+        for (var k = 1; k <= Math.max(1, max); k++) {
             var rh = Math.floor(height / k);
             var icon = Math.min(Kirigami.Units.iconSizes.medium, rh - sp * 2);
             var iconOnly = rh + sp;
@@ -259,11 +265,15 @@ PlasmoidItem {
             });
             var sum = ws.reduce((a, b) => a + b, 0);
             var widest = Math.max(0, ...ws);
+            if (k === 1) {
+                oneRowLength = sum;
+                if (max <= 1 || avail <= 0) return 1;
+            }
             var capacity = k * avail - (k > 1 ? (k - 1) * widest : 0);
             if (k < autoRows) capacity *= 0.9;
             if (sum <= capacity) return k;
         }
-        return max;
+        return Math.max(1, max);
     }
 
     // Keep a copy of the Plasma accent colour in the config, so the settings
