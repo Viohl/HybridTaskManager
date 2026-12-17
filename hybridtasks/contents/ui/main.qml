@@ -267,9 +267,13 @@ PlasmoidItem {
             var widest = Math.max(0, ...ws);
             if (k === 1) {
                 oneRowLength = sum;
-                if (max <= 1 || avail <= 0) return 1;
+                // One row is what we ask the panel for, so if it granted that
+                // much, take it (no slack here, or a grant of exactly what we
+                // asked for would never count as enough).
+                if (max <= 1 || avail <= 0 || sum <= avail + 1) return 1;
+                continue;
             }
-            var capacity = k * avail - (k > 1 ? (k - 1) * widest : 0);
+            var capacity = k * avail - (k - 1) * widest;
             if (k < autoRows) capacity *= 0.9;
             if (sum <= capacity) return k;
         }
@@ -321,6 +325,7 @@ PlasmoidItem {
     Connections {
         target: Plasmoid.configuration
         function onShowLabelsChanged() { root.computeLabels(); }
+        function onLabelSingleWindowsChanged() { root.computeLabels(); }
         function onGroupingEnabledChanged() { labelTimer.restart(); layoutTimer.restart(); adjacencyTimer.restart(); }
         function onLaunchersChanged() {
             if (String(tasksModel.launcherList) !== String(Plasmoid.configuration.launchers))
@@ -372,7 +377,11 @@ PlasmoidItem {
         var out = {};
         for (var app in byApp) {
             var wins = byApp[app];
-            if (wins.length < 2) continue;
+            if (wins.length < 2) {
+                // A lone window has nothing to tell apart; label it only if asked.
+                if (Plasmoid.configuration.labelSingleWindows && wins[0].title) out[wins[0].id] = wins[0].title;
+                continue;
+            }
             var ls = Labels.distinguish(wins.map(w => w.title));
             ls = Labels.disambiguate(ls, wins.map(w => w.screen));
             wins.forEach((w, i) => out[w.id] = ls[i]);

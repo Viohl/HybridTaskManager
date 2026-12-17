@@ -19,6 +19,7 @@ KCM.SimpleKCM {
     property alias cfg_showOnlyCurrentScreen: currentScreen.checked
     property alias cfg_showOnlyCurrentActivity: currentActivity.checked
     property alias cfg_showLabels: showLabels.checked
+    property alias cfg_labelSingleWindows: labelSingleWindows.checked
     property alias cfg_focusFlash: flashCombo.currentIndex
     property alias cfg_collapseMinimized: collapseCombo.currentIndex
     property alias cfg_outlineWidth: outlineWidth.value
@@ -51,6 +52,11 @@ KCM.SimpleKCM {
             id: showLabels
             Kirigami.FormData.label: "Ungrouped apps:"
             text: "Show window titles on buttons"
+        }
+        QQC2.CheckBox {
+            id: labelSingleWindows
+            enabled: showLabels.checked
+            text: "Also when the app has only one window"
         }
         QQC2.ComboBox {
             id: rowsCombo
